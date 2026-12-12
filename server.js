@@ -1,4 +1,6 @@
-process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+if (process.env.ALLOW_INSECURE_TLS === 'true') {
+  process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+}
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
@@ -8,17 +10,17 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const app = express();
+export const app = express();
 const PORT = process.env.PORT || 3000;
-const TMDB_API_KEY = 'd08472ce6060f87031d77b5f6fc08c9e';
-const OMDB_API_KEY = '8657ba09';
+const TMDB_API_KEY = process.env.TMDB_API_KEY || '';
+const OMDB_API_KEY = process.env.OMDB_API_KEY || '';
 
 // Setup cache directory and file
 const CACHE_DIR = path.join(__dirname, 'data');
 const CACHE_FILE = path.join(CACHE_DIR, 'cache.json');
 
 if (!fs.existsSync(CACHE_DIR)) {
-  fs.mkdirSync(CACHE_DIR);
+  fs.mkdirSync(CACHE_DIR, { recursive: true });
 }
 
 let cache = {};
@@ -184,14 +186,20 @@ async function resolveTitleFromSearchEngine(barcode) {
   return null;
 }
 
-// Enable CORS for all requests (including preflight)
+// Enable CORS for cross-origin frontends (beechem.dev, GitHub Pages, local dev)
 app.use((req, res, next) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  const origin = req.headers.origin;
+  if (origin) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
+  } else {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+  }
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS, PUT, PATCH, DELETE');
   res.setHeader('Access-Control-Allow-Headers', 'X-Requested-With,Content-Type,X-TMDB-API-KEY,X-OMDB-API-KEY,X-GEMINI-API-KEY,X-GEMINI-MODEL,Authorization');
-  res.setHeader('Access-Control-Allow-Credentials', 'true');
   if (req.method === 'OPTIONS') {
-    return res.sendStatus(200);
+    return res.sendStatus(204);
   }
   next();
 });
@@ -200,6 +208,17 @@ app.use((req, res, next) => {
 app.use(express.static(path.join(__dirname, 'dist')));
 app.use(express.json({ limit: '20mb' }));
 app.use(express.urlencoded({ limit: '20mb', extended: true }));
+
+// Health check endpoint
+app.get('/api/health', (req, res) => {
+  res.json({
+    success: true,
+    status: 'ok',
+    uptime: Math.floor(process.uptime()),
+    cacheEntries: Object.keys(cache).length,
+    timestamp: new Date().toISOString()
+  });
+});
 
 // GitHub OAuth configuration
 const GITHUB_CLIENT_ID = process.env.GITHUB_CLIENT_ID || 'ov23stjApt2Hcrq8hKsn'; // Default client ID
@@ -286,7 +305,7 @@ app.get('/api/lookup/:barcode', async (req, res) => {
   
   try {
     // A. Handle TMDb Direct lookup (Movie searched by title)
-    if (barcode.startsWith('tmdb_')) {
+    if (barcode.startsWith('tmdb_') && tmdbKey) {
       try {
         const movieId = barcode.replace('tmdb_', '');
         console.log(`[TMDb Direct] Querying Movie ID: ${movieId}`);
@@ -295,7 +314,7 @@ app.get('/api/lookup/:barcode', async (req, res) => {
         if (tmdbDetailRes.ok) {
           const tmdbDetails = await tmdbDetailRes.json();
           
-          let result = {
+          const result = {
             success: true,
             source: 'TMDb',
             barcode,
@@ -316,19 +335,21 @@ app.get('/api/lookup/:barcode', async (req, res) => {
             }
           };
 
-          try {
-            const omdbRes = await fetch(`http://www.omdbapi.com/?t=${encodeURIComponent(result.title)}&apikey=${omdbKey}`);
-            if (omdbRes.ok) {
-              const omdbData = await omdbRes.json();
-              if (omdbData.Response === 'True') {
-                result.extra.rated = omdbData.Rated || 'N/A';
-                result.extra.ratings = omdbData.Ratings || [];
-                result.extra.boxOffice = omdbData.BoxOffice || 'N/A';
-                result.extra.imdbRating = omdbData.imdbRating || null;
+          if (omdbKey) {
+            try {
+              const omdbRes = await fetch(`https://www.omdbapi.com/?t=${encodeURIComponent(result.title)}&apikey=${omdbKey}`);
+              if (omdbRes.ok) {
+                const omdbData = await omdbRes.json();
+                if (omdbData.Response === 'True') {
+                  result.extra.rated = omdbData.Rated || 'N/A';
+                  result.extra.ratings = omdbData.Ratings || [];
+                  result.extra.boxOffice = omdbData.BoxOffice || 'N/A';
+                  result.extra.imdbRating = omdbData.imdbRating || null;
+                }
               }
+            } catch (e) {
+              console.warn('OMDb lookup failed during TMDb direct lookup:', e.message);
             }
-          } catch (e) {
-            console.warn('OMDb lookup failed during TMDb direct lookup:', e.message);
           }
 
           return sendResult(res, barcode, result);
@@ -598,7 +619,7 @@ app.get('/api/lookup/:barcode', async (req, res) => {
               extra: {
                 mbid,
                 category: 'Music',
-                tracksCount: rel.media?.[0]?.['track-count'] || null,
+                trackCount: rel.media?.[0]?.['track-count'] || null,
                 tracks: rel.media?.[0]?.tracks?.map(t => t.title) || []
               }
             };
@@ -711,12 +732,12 @@ app.get('/api/lookup/:barcode', async (req, res) => {
               console.log(`[Movie Enrichment] Querying TMDb & OMDb for: "${searchTitle}"`);
               
               const [tmdbSearchRes, omdbRes] = await Promise.all([
-                fetch(`https://api.themoviedb.org/3/search/movie?query=${encodeURIComponent(searchTitle)}&api_key=${tmdbKey}`),
-                fetch(`http://www.omdbapi.com/?t=${encodeURIComponent(searchTitle)}&apikey=${omdbKey}`)
+                tmdbKey ? fetch(`https://api.themoviedb.org/3/search/movie?query=${encodeURIComponent(searchTitle)}&api_key=${tmdbKey}`) : Promise.resolve(null),
+                omdbKey ? fetch(`https://www.omdbapi.com/?t=${encodeURIComponent(searchTitle)}&apikey=${omdbKey}`) : Promise.resolve(null)
               ]);
 
               let tmdbDetails = null;
-              if (tmdbSearchRes.ok) {
+              if (tmdbSearchRes && tmdbSearchRes.ok) {
                 const tmdbSearchData = await tmdbSearchRes.json();
                 if (tmdbSearchData.results && tmdbSearchData.results.length > 0) {
                   // Filter by year <= 2006 if it is a VHS tape
@@ -736,7 +757,7 @@ app.get('/api/lookup/:barcode', async (req, res) => {
               }
 
               let omdbData = null;
-              if (omdbRes.ok) {
+              if (omdbRes && omdbRes.ok) {
                 const oData = await omdbRes.json();
                 if (oData.Response === 'True') {
                   omdbData = oData;
@@ -762,7 +783,7 @@ app.get('/api/lookup/:barcode', async (req, res) => {
                 
                 // Add TMDB specific details
                 result.extra.backdrop = tmdbDetails.backdrop_path ? `https://image.tmdb.org/t/p/w1280${tmdbDetails.backdrop_path}` : '';
-                result.extra.genres = tmdbDetails.genres?.map(g => g.name) || [],
+                result.extra.genres = tmdbDetails.genres?.map(g => g.name) || [];
                 result.extra.runtime = tmdbDetails.runtime ? `${tmdbDetails.runtime} min` : '';
                 result.extra.cast = tmdbDetails.credits?.cast?.slice(0, 5).map(c => c.name) || [];
                 result.extra.tmdbRating = tmdbDetails.vote_average || null;
@@ -848,11 +869,11 @@ app.get('/api/lookup/:barcode', async (req, res) => {
 
           console.log(`[Fallback Movie Search] Searching TMDb & OMDb for: "${movieSearchTitle}"`);
           
-          let tmdbSearchRes = await fetch(`https://api.themoviedb.org/3/search/movie?query=${encodeURIComponent(movieSearchTitle)}&api_key=${tmdbKey}`);
-          let tmdbSearchData = tmdbSearchRes.ok ? await tmdbSearchRes.json() : null;
+          const tmdbSearchRes = tmdbKey ? await fetch(`https://api.themoviedb.org/3/search/movie?query=${encodeURIComponent(movieSearchTitle)}&api_key=${tmdbKey}`) : null;
+          let tmdbSearchData = (tmdbSearchRes && tmdbSearchRes.ok) ? await tmdbSearchRes.json() : null;
           
-          let omdbRes = await fetch(`http://www.omdbapi.com/?t=${encodeURIComponent(movieSearchTitle)}&apikey=${omdbKey}`);
-          let omdbData = omdbRes.ok ? await omdbRes.json() : null;
+          const omdbRes = omdbKey ? await fetch(`https://www.omdbapi.com/?t=${encodeURIComponent(movieSearchTitle)}&apikey=${omdbKey}`) : null;
+          let omdbData = (omdbRes && omdbRes.ok) ? await omdbRes.json() : null;
 
           // Retry with first 5 words if no results found
           if ((!tmdbSearchData || !tmdbSearchData.results || tmdbSearchData.results.length === 0) && (!omdbData || omdbData.Response !== 'True')) {
@@ -862,17 +883,17 @@ app.get('/api/lookup/:barcode', async (req, res) => {
               console.log(`[Fallback Movie Search Retry] No results for full title. Retrying with truncated title: "${truncatedTitle}"`);
               
               const [retryTmdbRes, retryOmdbRes] = await Promise.all([
-                fetch(`https://api.themoviedb.org/3/search/movie?query=${encodeURIComponent(truncatedTitle)}&api_key=${tmdbKey}`),
-                fetch(`http://www.omdbapi.com/?t=${encodeURIComponent(truncatedTitle)}&apikey=${omdbKey}`)
+                tmdbKey ? fetch(`https://api.themoviedb.org/3/search/movie?query=${encodeURIComponent(truncatedTitle)}&api_key=${tmdbKey}`) : Promise.resolve(null),
+                omdbKey ? fetch(`https://www.omdbapi.com/?t=${encodeURIComponent(truncatedTitle)}&apikey=${omdbKey}`) : Promise.resolve(null)
               ]);
               
-              if (retryTmdbRes.ok) {
+              if (retryTmdbRes && retryTmdbRes.ok) {
                 const retryTmdbData = await retryTmdbRes.json();
                 if (retryTmdbData.results && retryTmdbData.results.length > 0) {
                   tmdbSearchData = retryTmdbData;
                 }
               }
-              if (retryOmdbRes.ok) {
+              if (retryOmdbRes && retryOmdbRes.ok) {
                 const retryOmdbData = await retryOmdbRes.json();
                 if (retryOmdbData.Response === 'True') {
                   omdbData = retryOmdbData;
@@ -1048,7 +1069,7 @@ app.get('/api/search', async (req, res) => {
     }
 
     // 2. Search movies (TMDb)
-    if (type === 'all' || type === 'movie') {
+    if ((type === 'all' || type === 'movie') && tmdbKey) {
       try {
         let tmdbRes = await fetch(`https://api.themoviedb.org/3/search/movie?query=${encodeURIComponent(query)}&api_key=${tmdbKey}`);
         let tmdbData = tmdbRes.ok ? await tmdbRes.json() : null;
@@ -1238,11 +1259,24 @@ app.get('/api/search', async (req, res) => {
   }
 });
 
-// Route for AI visual recognition of collectibles using Gemini 3.5 Flash (or dynamically requested model version)
+// Helper to parse data URL or raw base64 image
+function extractImagePayload(image) {
+  const match = image.match(/^data:(image\/[^;]+);base64,(.*)$/s);
+  if (match) {
+    return { mimeType: match[1], data: match[2] };
+  }
+  return { mimeType: 'image/jpeg', data: image };
+}
 
+// Helper to strip optional markdown code fences around JSON responses
+function stripJsonFences(text) {
+  return text.replace(/^\s*```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim();
+}
+
+// Route for AI visual recognition of collectibles using Gemini Flash
 app.post('/api/identify-batch', async (req, res) => {
   const geminiKey = req.headers['x-gemini-api-key'];
-  const model = req.headers['x-gemini-model'] || 'gemini-1.5-flash';
+  const model = req.headers['x-gemini-model'] || 'gemini-2.5-flash';
   const { image, collectionType, collectionName, customFields } = req.body;
 
   if (!geminiKey) {
@@ -1254,7 +1288,7 @@ app.post('/api/identify-batch', async (req, res) => {
   }
 
   try {
-    const base64Data = image.replace(/^data:image\/[a-z]+;base64,/, '');
+    const { mimeType, data: base64Data } = extractImagePayload(image);
 
     let customPrompt = '';
     if (customFields && customFields.length > 0) {
@@ -1280,7 +1314,7 @@ app.post('/api/identify-batch', async (req, res) => {
             { text: prompt },
             {
               inlineData: {
-                mimeType: 'image/jpeg',
+                mimeType,
                 data: base64Data
               }
             }
@@ -1302,7 +1336,7 @@ app.post('/api/identify-batch', async (req, res) => {
       const errText = await response.clone().text();
       console.warn(`[Gemini Batch API Warning] Primary model ${model} failed: ${errText}. Attempting fallbacks...`);
       
-      const fallbacks = ['gemini-1.5-flash-latest', 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-pro-vision'];
+      const fallbacks = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash-latest'].filter(m => m !== model);
       for (const fallbackModel of fallbacks) {
         console.log(`[Gemini Batch API] Querying fallback model: ${fallbackModel}...`);
         try {
@@ -1332,15 +1366,12 @@ app.post('/api/identify-batch', async (req, res) => {
     }
 
     const data = await response.json();
-    let textResult = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-    
-    // Clean up markdown wrapper if model ignored instructions
-    textResult = textResult.replace(/^\s*\x60\x60\x60json\n/i, '').replace(/\n\x60\x60\x60\s*$/, '').trim();
+    const textResult = stripJsonFences(data.candidates?.[0]?.content?.parts?.[0]?.text || '');
 
     let parsedResult;
     try {
       parsedResult = JSON.parse(textResult);
-    } catch (parseErr) {
+    } catch {
       console.error('[Batch Identify JSON Parse Error]', textResult);
       return res.status(500).json({ success: false, error: 'Gemini returned invalid JSON.' });
     }
@@ -1351,9 +1382,10 @@ app.post('/api/identify-batch', async (req, res) => {
     return res.status(500).json({ success: false, error: 'Internal server error during batch identification.' });
   }
 });
+
 app.post('/api/identify', async (req, res) => {
   const geminiKey = req.headers['x-gemini-api-key'] || req.body.gemini_key;
-  const geminiModel = req.headers['x-gemini-model'] || req.body.gemini_model || 'gemini-3.5-flash';
+  const geminiModel = req.headers['x-gemini-model'] || req.body.gemini_model || 'gemini-2.5-flash';
   const image = req.body.image;
   const collectionType = req.body.collectionType || 'Custom';
   const collectionName = req.body.collectionName || '';
@@ -1368,8 +1400,7 @@ app.post('/api/identify', async (req, res) => {
   }
 
   try {
-    // Strip base64 data prefix if present
-    const base64Data = image.replace(/^data:image\/\w+;base64,/, '');
+    const { mimeType, data: base64Data } = extractImagePayload(image);
 
     const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiKey}`;
     
@@ -1423,7 +1454,7 @@ ${fieldsPrompt}`;
             { text: prompt },
             {
               inlineData: {
-                mimeType: "image/jpeg",
+                mimeType,
                 data: base64Data
               }
             }
@@ -1436,20 +1467,6 @@ ${fieldsPrompt}`;
     };
 
     console.log(`[Gemini API] Querying ${geminiModel} for image identification (collection type: ${collectionType})...`);
-    
-    // Log the list of models from Gemini to see valid identifiers
-    try {
-      const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${geminiKey}`);
-      if (listRes.ok) {
-        const listData = await listRes.json();
-        const names = listData.models?.map((m) => m.name);
-        console.log('[Gemini API] Available models for this key:', JSON.stringify(names));
-      } else {
-        console.warn('[Gemini API] Failed to list models:', listRes.status);
-      }
-    } catch (e) {
-      console.warn('[Gemini API] Error listing models:', e.message);
-    }
 
     let response = await fetch(geminiUrl, {
       method: 'POST',
@@ -1459,12 +1476,12 @@ ${fieldsPrompt}`;
       body: JSON.stringify(requestBody)
     });
 
-    // If the primary model fails due to high load, rate limits, or server error, attempt fallback models
-    if (!response.ok && (response.status === 503 || response.status === 429 || response.status === 500)) {
+    // If the primary model fails due to missing model, high load, rate limits, or server error, attempt fallback models
+    if (!response.ok && (response.status === 404 || response.status === 503 || response.status === 429 || response.status === 500)) {
       const errText = await response.clone().text();
       console.warn(`[Gemini API Warning] Primary model ${geminiModel} failed with status ${response.status}: ${errText}. Attempting fallback models...`);
       
-      const fallbacks = ['gemini-2.5-flash', 'gemini-3.1-flash-lite', 'gemini-flash-latest', 'gemini-2.0-flash'].filter(m => m !== geminiModel);
+      const fallbacks = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest'].filter(m => m !== geminiModel);
       for (const fallbackModel of fallbacks) {
         console.log(`[Gemini API] Querying fallback model: ${fallbackModel}...`);
         const fallbackUrl = `https://generativelanguage.googleapis.com/v1beta/models/${fallbackModel}:generateContent?key=${geminiKey}`;
@@ -1507,8 +1524,8 @@ ${fieldsPrompt}`;
     // Parse the returned JSON text
     let parsedResult;
     try {
-      parsedResult = JSON.parse(candidateText.trim());
-    } catch (parseErr) {
+      parsedResult = JSON.parse(stripJsonFences(candidateText));
+    } catch {
       console.error('Failed to parse Gemini output as JSON:', candidateText);
       throw new Error('Gemini output was not valid JSON.');
     }
@@ -1525,25 +1542,37 @@ ${fieldsPrompt}`;
   }
 });
 
-// Serve dist/index.html for any other route (SPA fallback)
-app.use((req, res) => {
-  res.sendFile(path.join(__dirname, 'dist', 'index.html'));
+// Return JSON 404 for unknown API routes
+app.use('/api', (req, res) => {
+  res.status(404).json({ success: false, error: `API endpoint not found: ${req.method} ${req.originalUrl}` });
 });
 
-const KEY_FILE = path.join(__dirname, '..', 'certs', 'key.pem');
-const CERT_FILE = path.join(__dirname, '..', 'certs', 'cert.pem');
+// Serve dist/index.html for any other route (SPA fallback)
+app.use((req, res) => {
+  const indexPath = path.join(__dirname, 'dist', 'index.html');
+  if (fs.existsSync(indexPath)) {
+    return res.sendFile(indexPath);
+  }
+  return res.status(404).send('Frontend build not found. Run "npm run build" first.');
+});
 
-if (fs.existsSync(KEY_FILE) && fs.existsSync(CERT_FILE)) {
-  const credentials = {
-    key: fs.readFileSync(KEY_FILE, 'utf8'),
-    cert: fs.readFileSync(CERT_FILE, 'utf8')
-  };
-  const httpsServer = https.createServer(credentials, app);
-  httpsServer.listen(PORT, () => {
-    console.log(`HTTPS Server is running at https://localhost:${PORT}`);
-  });
-} else {
-  app.listen(PORT, () => {
-    console.log(`HTTP Server is running at http://localhost:${PORT}`);
-  });
+const isMainModule = process.argv[1] && path.resolve(process.argv[1]) === __filename;
+if (isMainModule) {
+  const KEY_FILE = path.join(__dirname, '..', 'certs', 'key.pem');
+  const CERT_FILE = path.join(__dirname, '..', 'certs', 'cert.pem');
+
+  if (fs.existsSync(KEY_FILE) && fs.existsSync(CERT_FILE)) {
+    const credentials = {
+      key: fs.readFileSync(KEY_FILE, 'utf8'),
+      cert: fs.readFileSync(CERT_FILE, 'utf8')
+    };
+    const httpsServer = https.createServer(credentials, app);
+    httpsServer.listen(PORT, () => {
+      console.log(`HTTPS Server is running at https://localhost:${PORT}`);
+    });
+  } else {
+    app.listen(PORT, () => {
+      console.log(`HTTP Server is running at http://localhost:${PORT}`);
+    });
+  }
 }

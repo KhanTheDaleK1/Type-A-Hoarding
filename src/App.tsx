@@ -6,9 +6,11 @@ import ItemDetail from './pages/ItemDetail'
 import Settings from './pages/Settings'
 import LoginPage from './pages/LoginPage'
 import LocationsView from './pages/LocationsView'
-import { AuthProvider, useAuth } from './contexts/AuthContext'
+import { AuthProvider } from './contexts/AuthContext'
+import { useAuth } from './contexts/authContext'
 import { seedDatabase } from './db/db'
 import { useAutoSync } from './hooks/useAutoSync'
+import { DEFAULT_API_URL } from './utils/api'
 import './index.css'
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -21,10 +23,15 @@ function AppContent() {
   useAutoSync();
 
   useEffect(() => {
-    // Auto-migrate old local IP URLs to the Cloudflare public URL
+    // Auto-migrate legacy local IP or old domain URLs to the current Cloudflare public URL
     const oldApiUrl = localStorage.getItem('hoarding_api_url');
-    if (oldApiUrl && (oldApiUrl.includes('localhost') || oldApiUrl.includes('10.1.24.146'))) {
-      localStorage.setItem('hoarding_api_url', 'https://hoardbackend.beechem.dev');
+    if (
+      oldApiUrl &&
+      (oldApiUrl.includes('localhost') ||
+        oldApiUrl.includes('10.1.24.146') ||
+        oldApiUrl.includes('beechem.site'))
+    ) {
+      localStorage.setItem('hoarding_api_url', DEFAULT_API_URL);
     }
 
     // Apply persisted theme and accent

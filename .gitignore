@@ -9,6 +9,7 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
+build_output.txt
 
 # Dependencies
 node_modules/
@@ -27,7 +28,10 @@ dist-ssr/
 # Env
 *.local
 .env
+.env.*
 
-# Data
+# Personal Data & Backups
 Beechem Family Data
+hoard_backup_recovered.json
+hoard_backup*.json
 data/

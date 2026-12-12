@@ -25,6 +25,25 @@ export interface Collection {
   pinned?: boolean;
 }
 
+export type CustomDataValue = string | number | boolean | string[] | null | undefined;
+
+export interface ItemCustomData {
+  author?: string;
+  creator?: string;
+  artist?: string;
+  publisher?: string;
+  year?: string | number;
+  genre?: string;
+  isbn?: string;
+  series?: string;
+  contentRating?: string;
+  dateRead?: string;
+  dateWatched?: string;
+  reviewText?: string;
+  tracks?: string[];
+  [key: string]: CustomDataValue;
+}
+
 export interface Item {
   id: string;
   collectionId: string;
@@ -42,5 +61,5 @@ export interface Item {
   storageLocation?: string;
   notes?: string;
   estimatedValue?: number;
-  customData: Record<string, any>; // Stores data for customFields
+  customData: ItemCustomData; // Stores data for customFields
 }
