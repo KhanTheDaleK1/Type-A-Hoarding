@@ -20,7 +20,7 @@ const Settings: React.FC = () => {
     syncService.getConfig() || { token: '', owner: '', repo: '', path: 'hoard_backup.json' }
   );
   const [syncStatus, setSyncStatus] = useState<{ type: 'idle' | 'loading' | 'success' | 'error', msg?: string }>({ type: 'idle' });
-  const [apiUrl, setApiUrl] = useState(() => localStorage.getItem('hoarding_api_url') || 'https://hoardbackend.beechem.site');
+  const [apiUrl, setApiUrl] = useState(() => localStorage.getItem('hoarding_api_url') || 'https://hoardbackend.beechem.dev');
 
   const handleSaveApiUrl = () => {
     const cleanUrl = apiUrl.trim().replace(/\/$/, '');
@@ -387,7 +387,7 @@ const Settings: React.FC = () => {
               <label className="block text-xs font-bold uppercase opacity-50 mb-1">Backend API URL</label>
               <input 
                 type="text" 
-                placeholder="e.g. https://api.beechem.site"
+                placeholder="e.g. https://api.beechem.dev"
                 className="w-full rounded-lg border border-border bg-bg p-2 text-sm outline-none"
                 value={apiUrl}
                 onChange={e => setApiUrl(e.target.value)}

@@ -77,7 +77,7 @@ const BatchScanModal: React.FC<BatchScanModalProps> = ({ collection, onClose }) 
 
       let resolvedModel = 'gemini-1.5-flash';
 
-      const apiUrl = localStorage.getItem('hoarding_api_url') || 'https://hoardbackend.beechem.site';
+      const apiUrl = localStorage.getItem('hoarding_api_url') || 'https://hoardbackend.beechem.dev';
 
       setStatusText('Identifying Multiple Items...');
       const response = await fetch(`${apiUrl}/api/identify-batch`, {

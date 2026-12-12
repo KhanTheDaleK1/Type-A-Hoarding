@@ -24,7 +24,7 @@ function AppContent() {
     // Auto-migrate old local IP URLs to the Cloudflare public URL
     const oldApiUrl = localStorage.getItem('hoarding_api_url');
     if (oldApiUrl && (oldApiUrl.includes('localhost') || oldApiUrl.includes('10.1.24.146'))) {
-      localStorage.setItem('hoarding_api_url', 'https://hoardbackend.beechem.site');
+      localStorage.setItem('hoarding_api_url', 'https://hoardbackend.beechem.dev');
     }
 
     // Apply persisted theme and accent

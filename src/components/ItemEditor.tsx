@@ -104,7 +104,7 @@ const ItemEditor: React.FC<ItemEditorProps> = ({ collection, item, onClose }) =>
         console.warn('Failed to dynamically fetch Gemini models, using default:', err);
       }
 
-      const apiUrl = localStorage.getItem('hoarding_api_url') || 'https://hoardbackend.beechem.site';
+      const apiUrl = localStorage.getItem('hoarding_api_url') || 'https://hoardbackend.beechem.dev';
 
       // 4. Send to backend
       const response = await fetch(`${apiUrl}/api/identify`, {

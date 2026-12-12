@@ -18,7 +18,7 @@ const getQueryParam = (name: string): string | null => {
 };
 
 const getApiUrl = (path: string) => {
-  const base = localStorage.getItem('hoarding_api_url') || 'https://hoardbackend.beechem.site';
+  const base = localStorage.getItem('hoarding_api_url') || 'https://hoardbackend.beechem.dev';
   return `${base}${path}`;
 };
 
@@ -28,7 +28,7 @@ const LoginPage: React.FC = () => {
   const [isRegister, setIsRegister] = useState(false);
   const [loadingMsg, setLoadingMsg] = useState<string | null>(null);
   const [showServerConfig, setShowServerConfig] = useState(false);
-  const [apiUrl, setApiUrl] = useState(() => localStorage.getItem('hoarding_api_url') || 'https://hoardbackend.beechem.site');
+  const [apiUrl, setApiUrl] = useState(() => localStorage.getItem('hoarding_api_url') || 'https://hoardbackend.beechem.dev');
   const { login } = useAuth();
   const navigate = useNavigate();
 
@@ -185,7 +185,7 @@ const LoginPage: React.FC = () => {
                 <label className="block text-xs font-bold uppercase tracking-wider opacity-50 mb-1 ml-1">Backend API URL</label>
                 <input 
                   type="text" 
-                  placeholder="e.g. https://api.beechem.site"
+                  placeholder="e.g. https://api.beechem.dev"
                   className="w-full rounded-xl border border-border bg-bg p-3 text-sm focus:border-accent outline-none"
                   value={apiUrl}
                   onChange={e => setApiUrl(e.target.value)}

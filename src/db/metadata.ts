@@ -12,7 +12,7 @@ export interface BarcodeResult {
 }
 
 const getApiUrl = (path: string) => {
-  const base = localStorage.getItem('hoarding_api_url') || 'https://hoardbackend.beechem.site';
+  const base = localStorage.getItem('hoarding_api_url') || 'https://hoardbackend.beechem.dev';
   return `${base}${path}`;
 };
 
