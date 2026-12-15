@@ -576,7 +576,7 @@ const ItemEditor: React.FC<ItemEditorProps> = ({ collection, item, onClose }) =>
                       <input 
                         type="text" 
                         className="w-full rounded-lg border border-border bg-bg-secondary p-2 text-sm outline-none"
-                        value={formData.customData?.[field.id] || ''}
+                        value={String(formData.customData?.[field.id] ?? '')}
                         onChange={e => updateCustomData(field.id, e.target.value)}
                       />
                     )}
@@ -584,22 +584,22 @@ const ItemEditor: React.FC<ItemEditorProps> = ({ collection, item, onClose }) =>
                       <input 
                         type="number" 
                         className="w-full rounded-lg border border-border bg-bg-secondary p-2 text-sm outline-none"
-                        value={formData.customData?.[field.id] || ''}
-                        onChange={e => updateCustomData(field.id, parseFloat(e.target.value))}
+                        value={typeof formData.customData?.[field.id] === 'number' ? (formData.customData[field.id] as number) : (typeof formData.customData?.[field.id] === 'string' ? (formData.customData[field.id] as string) : '')}
+                        onChange={e => updateCustomData(field.id, e.target.value === '' ? undefined : parseFloat(e.target.value))}
                       />
                     )}
                     {field.type === 'boolean' && (
                       <input 
                         type="checkbox" 
                         className="w-5 h-5 accent-accent"
-                        checked={formData.customData?.[field.id] || false}
+                        checked={!!formData.customData?.[field.id]}
                         onChange={e => updateCustomData(field.id, e.target.checked)}
                       />
                     )}
                     {field.type === 'select' && (
                       <select 
                         className="w-full rounded-lg border border-border bg-bg-secondary p-2 text-sm outline-none"
-                        value={formData.customData?.[field.id] || ''}
+                        value={typeof formData.customData?.[field.id] === 'string' ? (formData.customData[field.id] as string) : ''}
                         onChange={e => updateCustomData(field.id, e.target.value)}
                       >
                         <option value="">Select...</option>
@@ -610,7 +610,7 @@ const ItemEditor: React.FC<ItemEditorProps> = ({ collection, item, onClose }) =>
                       <input 
                         type="date" 
                         className="w-full rounded-lg border border-border bg-bg-secondary p-2 text-sm outline-none"
-                        value={formData.customData?.[field.id] || ''}
+                        value={typeof formData.customData?.[field.id] === 'string' ? (formData.customData[field.id] as string) : ''}
                         onChange={e => updateCustomData(field.id, e.target.value)}
                       />
                     )}
@@ -638,7 +638,7 @@ const ItemEditor: React.FC<ItemEditorProps> = ({ collection, item, onClose }) =>
                       <input 
                         type="text" 
                         className="w-full rounded-lg border border-accent/30 bg-bg-secondary p-2 text-sm outline-none focus:border-accent"
-                        value={formData.customData?.[key] || ''}
+                        value={String(formData.customData?.[key] ?? '')}
                         onChange={e => updateCustomData(key, e.target.value)}
                       />
                     )}
