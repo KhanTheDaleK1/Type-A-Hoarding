@@ -39,7 +39,7 @@ function AppContent() {
     document.documentElement.setAttribute('data-theme', theme);
     document.documentElement.setAttribute('data-accent', accent);
 
-    seedDatabase().catch(err => {
+    seedDatabase().catch((err: unknown) => {
       console.error('Database seeding failed:', err);
     });
   }, []);

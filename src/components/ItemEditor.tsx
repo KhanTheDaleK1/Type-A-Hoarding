@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import type { Collection, Item } from '../types';
+import type { Collection, Item, ItemCustomData, CustomDataValue } from '../types';
 import { db } from '../db/db';
 import { X, Camera, Save, Plus, Sparkles } from 'lucide-react';
 import Scanner from './Scanner';
@@ -84,7 +84,7 @@ const ItemEditor: React.FC<ItemEditorProps> = ({ collection, item, onClose }) =>
         if (modelsRes.ok) {
           const modelsData = await modelsRes.json();
           const flashModels = modelsData.models
-            ?.map((m: any) => m.name.replace('models/', ''))
+            ?.map((m: { name: string }) => m.name.replace('models/', ''))
             .filter((name: string) => 
               name.includes('flash') && 
               !name.includes('tuning') && 
@@ -131,8 +131,7 @@ const ItemEditor: React.FC<ItemEditorProps> = ({ collection, item, onClose }) =>
       if (data && data.success && data.result) {
         const itemResult = data.result;
         
-        // Match custom fields
-        const newCustomData: Record<string, any> = {};
+        const newCustomData: ItemCustomData = {};
         if (itemResult.customData) {
           // Put the Gemini output custom fields directly
           for (const key of Object.keys(itemResult.customData)) {
@@ -157,9 +156,9 @@ const ItemEditor: React.FC<ItemEditorProps> = ({ collection, item, onClose }) =>
       } else {
         alert('Failed to recognize the item in the image. Please try again with a clearer shot.');
       }
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.error('Image identification failed:', e);
-      let errMsg = e.message || e;
+      let errMsg = e instanceof Error ? e.message : String(e);
       try {
         const parsedErr = JSON.parse(errMsg);
         errMsg = parsedErr.error || errMsg;
@@ -374,7 +373,7 @@ const ItemEditor: React.FC<ItemEditorProps> = ({ collection, item, onClose }) =>
     onClose();
   };
 
-  const updateCustomData = (fieldId: string, value: any) => {
+  const updateCustomData = (fieldId: string, value: CustomDataValue) => {
     setFormData({
       ...formData,
       customData: { ...formData.customData, [fieldId]: value }
@@ -585,7 +584,7 @@ const ItemEditor: React.FC<ItemEditorProps> = ({ collection, item, onClose }) =>
                         type="number" 
                         className="w-full rounded-lg border border-border bg-bg-secondary p-2 text-sm outline-none"
                         value={typeof formData.customData?.[field.id] === 'number' ? (formData.customData[field.id] as number) : (typeof formData.customData?.[field.id] === 'string' ? (formData.customData[field.id] as string) : '')}
-                        onChange={e => updateCustomData(field.id, e.target.value === '' ? undefined : parseFloat(e.target.value))}
+                        onChange={e => updateCustomData(field.id, e.target.value === '' ? '' : parseFloat(e.target.value))}
                       />
                     )}
                     {field.type === 'boolean' && (
