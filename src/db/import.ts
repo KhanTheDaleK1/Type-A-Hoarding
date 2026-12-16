@@ -10,7 +10,7 @@ export const importGoodreadsCSV = async (file: File, collectionId: string) => {
       skipEmptyLines: true,
       complete: async (results) => {
         try {
-          const books = results.data as any[];
+          const books = results.data as Record<string, string>[];
           const itemsToSave: Item[] = [];
           
           // Get all existing books in this collection to check for duplicates
@@ -105,7 +105,7 @@ export const fetchMetadataInBackground = async (items: Item[], collectionId?: st
       }
 
       if (metadata) {
-        const updates: any = {};
+        const updates: Partial<Item> = {};
         if (metadata.thumbnail && item.images.length === 0) updates.images = [metadata.thumbnail];
         if (metadata.description && !item.notes) updates.notes = metadata.description;
         
@@ -134,7 +134,7 @@ export const fetchMetadataInBackground = async (items: Item[], collectionId?: st
       }
       // Wait 1s between calls to respect API limits and prevent UI lag
       await new Promise(r => setTimeout(r, 1000));
-    } catch (e) {
+    } catch {
       console.warn(`Failed background fetch for ${item.title}`);
     }
   }

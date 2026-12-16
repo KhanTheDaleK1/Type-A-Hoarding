@@ -14,19 +14,25 @@ const CameraCapture: React.FC<CameraCaptureProps> = ({ onCapture, onClose }) => 
   const [isInitializing, setIsInitializing] = useState(true);
 
   useEffect(() => {
+    let localStream: MediaStream | null = null;
     const startCamera = async () => {
       try {
         setIsInitializing(true);
-        const s = await navigator.mediaDevices.getUserMedia({ 
-          video: { 
+        type AdvancedMediaTrackConstraints = MediaTrackConstraints & {
+          focusMode?: string;
+          whiteBalanceMode?: string;
+        };
+        const s = await navigator.mediaDevices.getUserMedia({
+          video: {
             facingMode: 'environment',
-            width: { ideal: 4096 }, // Try for 4K
+            width: { ideal: 4096 },
             height: { ideal: 2160 },
             focusMode: "continuous",
             whiteBalanceMode: "continuous"
-          } as any, 
-          audio: false 
+          } as AdvancedMediaTrackConstraints,
+          audio: false
         });
+        localStream = s;
         setStream(s);
         if (videoRef.current) {
           videoRef.current.srcObject = s;
@@ -42,8 +48,8 @@ const CameraCapture: React.FC<CameraCaptureProps> = ({ onCapture, onClose }) => 
     startCamera();
 
     return () => {
-      if (stream) {
-        stream.getTracks().forEach(track => track.stop());
+      if (localStream) {
+        localStream.getTracks().forEach(track => track.stop());
       }
     };
   }, []);

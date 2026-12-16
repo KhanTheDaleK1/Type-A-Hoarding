@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth } from '../contexts/auth-context';
 import { Box, LogIn, UserPlus, GitBranch, Globe, Apple, Settings } from 'lucide-react';
 import { syncService } from '../db/sync';
 
@@ -42,19 +42,7 @@ const LoginPage: React.FC = () => {
     setShowServerConfig(false);
   };
 
-  useEffect(() => {
-    const savedTheme = localStorage.getItem('hoarding_theme');
-    if (!savedTheme) {
-      document.documentElement.setAttribute('data-theme', 'dark');
-    }
-
-    const code = getQueryParam('code');
-    if (code) {
-      handleCallback(code);
-    }
-  }, []);
-
-  const handleCallback = async (code: string) => {
+  const handleCallback = useCallback(async (code: string) => {
     setLoadingMsg('Authenticating with GitHub...');
     try {
       const response = await fetch(getApiUrl('/api/github/callback'), {
@@ -107,15 +95,29 @@ const LoginPage: React.FC = () => {
 
       navigate('/');
 
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      alert(`GitHub Login failed: ${err.message || err}`);
+      alert(`GitHub Login failed: ${err instanceof Error ? err.message : String(err)}`);
       setLoadingMsg(null);
-      
+
       const cleanUrl = window.location.origin + window.location.pathname + window.location.hash.split('?')[0];
       window.history.replaceState({}, document.title, cleanUrl);
     }
-  };
+  }, [login, navigate]);
+
+  useEffect(() => {
+    const savedTheme = localStorage.getItem('hoarding_theme');
+    if (!savedTheme) {
+      document.documentElement.setAttribute('data-theme', 'dark');
+    }
+
+    const code = getQueryParam('code');
+    if (code) {
+      queueMicrotask(() => {
+        handleCallback(code);
+      });
+    }
+  }, [handleCallback]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -140,9 +142,9 @@ const LoginPage: React.FC = () => {
         const githubUrl = `https://github.com/login/oauth/authorize?client_id=${data.clientId}&scope=repo&redirect_uri=${encodeURIComponent(redirectUri)}`;
         window.location.href = githubUrl;
 
-      } catch (err: any) {
+      } catch (err) {
         console.error(err);
-        alert(`GitHub Login configuration error: ${err.message || err}`);
+        alert(`GitHub Login configuration error: ${err instanceof Error ? err.message : String(err)}`);
         setLoadingMsg(null);
       }
     } else {

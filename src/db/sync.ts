@@ -61,7 +61,7 @@ export const syncService = {
         const data = await getRes.json();
         sha = data.sha;
       }
-    } catch (e) {
+    } catch {
       console.log('File does not exist yet, creating new one.');
     }
 
@@ -106,7 +106,9 @@ export const syncService = {
       try {
         const errObj = JSON.parse(errorText);
         msg = errObj.message || msg;
-      } catch (e) {}
+      } catch {
+        // Non-JSON error body: fall through with raw text message.
+      }
       throw new Error(msg);
     }
 

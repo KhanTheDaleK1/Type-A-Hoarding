@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
@@ -88,12 +88,20 @@ const CollectionView: React.FC = () => {
     localStorage.setItem('hoarding_view_mode', viewMode);
   }, [viewMode]);
 
+  const pickRandomItem = useCallback(() => {
+    const itemsToPickFrom = (rawItems || []).filter(i => !i.watched);
+    if (!itemsToPickFrom.length) return;
+    const randomIndex = Math.floor(Math.random() * itemsToPickFrom.length);
+    const item = itemsToPickFrom[randomIndex];
+    window.location.hash = `/item/${item.id}`;
+  }, [rawItems]);
+
   // Shake detection (DeviceMotion API)
   useEffect(() => {
     let lastX: number | null = null;
     let lastY: number | null = null;
     let lastZ: number | null = null;
-    let threshold = 15;
+    const threshold = 15;
 
     const handleMotion = (event: DeviceMotionEvent) => {
       const acc = event.accelerationIncludingGravity;
@@ -119,15 +127,7 @@ const CollectionView: React.FC = () => {
 
     window.addEventListener('devicemotion', handleMotion);
     return () => window.removeEventListener('devicemotion', handleMotion);
-  }, [rawItems, collection]);
-
-  const pickRandomItem = () => {
-    const itemsToPickFrom = (rawItems || []).filter(i => !i.watched);
-    if (!itemsToPickFrom.length) return;
-    const randomIndex = Math.floor(Math.random() * itemsToPickFrom.length);
-    const item = itemsToPickFrom[randomIndex];
-    window.location.hash = `/item/${item.id}`;
-  };
+  }, [collection, pickRandomItem]);
 
   const handleMarkWatched = async (item: Item) => {
     const dateField = collection?.type === 'Books' ? 'dateRead' : 'dateWatched';
@@ -311,7 +311,7 @@ const CollectionView: React.FC = () => {
             <select 
               className="p-2 bg-bg border border-border rounded-lg outline-none"
               value={filters.readStatus}
-              onChange={e => setFilters({ ...filters, readStatus: e.target.value as any })}
+              onChange={e => setFilters({ ...filters, readStatus: e.target.value as FilterOptions['readStatus'] })}
             >
               <option value="all">All Statuses</option>
               <option value="unread">TBR / Unwatched</option>
@@ -321,7 +321,7 @@ const CollectionView: React.FC = () => {
             <select 
               className="p-2 bg-bg border border-border rounded-lg outline-none"
               value={filters.sortBy}
-              onChange={e => setFilters({ ...filters, sortBy: e.target.value as any })}
+              onChange={e => setFilters({ ...filters, sortBy: e.target.value as FilterOptions['sortBy'] })}
             >
               <option value="title">Sort by Title</option>
               <option value="dateAdded">Sort by Date Added</option>

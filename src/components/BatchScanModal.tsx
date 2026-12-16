@@ -76,7 +76,7 @@ const BatchScanModal: React.FC<BatchScanModalProps> = ({ collection, onClose }) 
         return;
       }
 
-      let resolvedModel = 'gemini-1.5-flash';
+      const resolvedModel = 'gemini-1.5-flash';
 
       const apiUrl = localStorage.getItem('hoarding_api_url') || DEFAULT_API_URL;
 
@@ -128,7 +128,7 @@ const BatchScanModal: React.FC<BatchScanModalProps> = ({ collection, onClose }) 
                    itemResult.description = meta.description;
                  }
                }
-            } catch (e) {
+            } catch {
                console.warn('Failed to fetch metadata for', itemResult.title);
             }
           }
@@ -165,7 +165,7 @@ const BatchScanModal: React.FC<BatchScanModalProps> = ({ collection, onClose }) 
       } else {
         alert('No items detected in the image.');
       }
-    } catch (e: any) {
+    } catch (e) {
       console.error('Batch scan failed:', e);
       alert('Batch scan failed.');
     } finally {

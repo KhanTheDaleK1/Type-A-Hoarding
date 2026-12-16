@@ -193,7 +193,7 @@ const handleDelete = async () => {
                       <select 
                         className="text-xs bg-bg border border-border rounded px-2 py-1 outline-none"
                         value={field.type}
-                        onChange={e => updateField(field.id, { type: e.target.value as any })}
+                        onChange={e => updateField(field.id, { type: e.target.value as FieldDefinition['type'] })}
                       >
                         {FIELD_TYPES.map(ft => <option key={ft} value={ft}>{ft}</option>)}
                       </select>

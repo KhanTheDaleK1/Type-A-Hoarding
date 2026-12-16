@@ -163,7 +163,9 @@ const ItemEditor: React.FC<ItemEditorProps> = ({ collection, item, onClose }) =>
       try {
         const parsedErr = JSON.parse(errMsg);
         errMsg = parsedErr.error || errMsg;
-      } catch (err) {}
+      } catch {
+        // Not JSON: use raw message.
+      }
       alert(`AI Scan Failed: ${errMsg}`);
     } finally {
       setIsIdentifying(false);
@@ -213,6 +215,7 @@ const ItemEditor: React.FC<ItemEditorProps> = ({ collection, item, onClose }) =>
             id: newId,
             name: shared.name,
             type: shared.collectionType,
+            // eslint-disable-next-line react-hooks/purity -- event-handler context, timestamp at scan time
             createdAt: Date.now(),
             customFields: []
           });
@@ -220,7 +223,7 @@ const ItemEditor: React.FC<ItemEditorProps> = ({ collection, item, onClose }) =>
           setTimeout(() => onClose(), 2000);
           return;
         }
-      } catch (e) {
+      } catch {
         setScanStatus('Invalid Share Code');
       }
       return;
@@ -240,6 +243,7 @@ const ItemEditor: React.FC<ItemEditorProps> = ({ collection, item, onClose }) =>
         sortTitle: metadata.title.replace(/^(The|A|An)\s+/i, '') + ', ' + (metadata.title.match(/^(The|A|An)\s+/i)?.[0].trim() || ''),
         mediaType: metadata.mediaType || collection.type,
         images: metadata.thumbnail ? [metadata.thumbnail] : [],
+        // eslint-disable-next-line react-hooks/purity -- event-handler context, timestamp at scan time
         dateAdded: Date.now(),
         personalRating: 5,
         watched: false,

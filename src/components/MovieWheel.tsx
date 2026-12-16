@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import type { Item } from '../types';
 import { X, Play, RefreshCw, CheckCircle, Sparkles } from 'lucide-react';
 
@@ -12,7 +12,10 @@ interface MovieWheelProps {
 const MovieWheel: React.FC<MovieWheelProps> = ({ items, collectionType, onClose, onWatched }) => {
   const [spinning, setSpinning] = useState(false);
   const [selectedItem, setSelectedItem] = useState<Item | null>(null);
-  const [wheelItems, setWheelItems] = useState<Item[]>([]);
+  const [wheelItems, setWheelItems] = useState<Item[]>(() =>
+    items.length === 0 ? [] : [...items].sort(() => 0.5 - Math.random()).slice(0, 10)
+  );
+  const [rotation, setRotation] = useState(0);
 
   const wheelRef = useRef<SVGSVGElement | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -22,19 +25,16 @@ const MovieWheel: React.FC<MovieWheelProps> = ({ items, collectionType, onClose,
   // Available items (previously filtered for unwatched)
   const availableItems = items;
 
-  // Initialize and select a random subset of up to 10 items for the wheel
-  const selectWheelItems = () => {
+  const selectWheelItems = useCallback(() => {
     if (items.length === 0) {
       setWheelItems([]);
       return;
     }
-    // Shuffle and pick up to 10
     const shuffled = [...items].sort(() => 0.5 - Math.random());
     setWheelItems(shuffled.slice(0, 10));
-  };
+  }, [items]);
 
   useEffect(() => {
-    selectWheelItems();
     return () => {
       if (animationRef.current) {
         cancelAnimationFrame(animationRef.current);
@@ -43,11 +43,12 @@ const MovieWheel: React.FC<MovieWheelProps> = ({ items, collectionType, onClose,
         audioCtxRef.current.close().catch(console.error);
       }
     };
-  }, [items]);
+  }, []);
 
   const initAudio = () => {
     if (!audioCtxRef.current) {
-      audioCtxRef.current = new (window.AudioContext || (window as any).webkitAudioContext)();
+      const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      audioCtxRef.current = new Ctx();
     }
     if (audioCtxRef.current.state === 'suspended') {
       audioCtxRef.current.resume();
@@ -145,7 +146,8 @@ const MovieWheel: React.FC<MovieWheelProps> = ({ items, collectionType, onClose,
           wheelRef.current.style.transform = `rotate(${currentRotation}deg)`;
         }
         currentRotationRef.current = totalRotation;
-        
+        setRotation(totalRotation);
+
         // Haptic feedback if supported
         if ('vibrate' in navigator) navigator.vibrate([150, 50, 150]);
         
@@ -221,7 +223,7 @@ const MovieWheel: React.FC<MovieWheelProps> = ({ items, collectionType, onClose,
               ref={wheelRef}
               viewBox="0 0 400 400"
               className="w-72 h-72 md:w-96 md:h-96 rounded-full border-8 border-white/10 shadow-[0_0_35px_rgba(0,0,0,0.6)] select-none pointer-events-none"
-              style={{ transform: `rotate(${currentRotationRef.current}deg)`, transformOrigin: 'center center' }}
+              style={{ transform: `rotate(${rotation}deg)`, transformOrigin: 'center center' }}
             >
               <defs>
                 {wheelItems.map((_, i) => {

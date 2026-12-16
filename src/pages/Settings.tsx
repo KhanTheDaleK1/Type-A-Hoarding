@@ -6,7 +6,7 @@ import {
   LogOut, FileUp, FileDown
 } from 'lucide-react';
 import { db } from '../db/db';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth } from '../contexts/auth-context';
 import { syncService, type GitHubSyncConfig } from '../db/sync';
 import { importGoodreadsCSV } from '../db/import';
 import { DEFAULT_API_URL } from '../utils/api';
@@ -67,8 +67,8 @@ const Settings: React.FC = () => {
     try {
       await syncService.push();
       setSyncStatus({ type: 'success', msg: 'Successfully backed up to GitHub!' });
-    } catch (e: any) {
-      setSyncStatus({ type: 'error', msg: e.message });
+    } catch (e) {
+      setSyncStatus({ type: 'error', msg: e instanceof Error ? e.message : String(e) });
     }
   };
 
@@ -78,8 +78,8 @@ const Settings: React.FC = () => {
     try {
       await syncService.pull();
       setSyncStatus({ type: 'success', msg: 'Successfully restored from GitHub!' });
-    } catch (e: any) {
-      setSyncStatus({ type: 'error', msg: e.message });
+    } catch (e) {
+      setSyncStatus({ type: 'error', msg: e instanceof Error ? e.message : String(e) });
     }
   };
 
@@ -111,7 +111,7 @@ const Settings: React.FC = () => {
     try {
       const count = await importGoodreadsCSV(file, booksCollection.id);
       setSyncStatus({ type: 'success', msg: `Successfully imported ${count} books!` });
-    } catch (err) {
+    } catch {
       setSyncStatus({ type: 'error', msg: 'Failed to import CSV.' });
     }
   };
@@ -146,7 +146,7 @@ const Settings: React.FC = () => {
         } else {
           alert('Invalid file format. Must contain collections and items.');
         }
-      } catch (err) {
+      } catch {
         alert('Failed to parse file.');
       }
     };
@@ -237,11 +237,11 @@ const Settings: React.FC = () => {
         try {
           await syncService.push();
           syncMsg = ' and synced to GitHub';
-        } catch (pushErr: any) {
+        } catch (pushErr) {
           console.error('Failed to push cleaned data to GitHub:', pushErr);
-          setSyncStatus({ 
-            type: 'error', 
-            msg: `Deduplicated locally, but failed to upload to GitHub: ${pushErr.message || pushErr}. Reload/sync cancelled to prevent override.` 
+          setSyncStatus({
+            type: 'error',
+            msg: `Deduplicated locally, but failed to upload to GitHub: ${pushErr instanceof Error ? pushErr.message : String(pushErr)}. Reload/sync cancelled to prevent override.`
           });
           return; // STOP! Do not reload or proceed.
         }
@@ -256,8 +256,8 @@ const Settings: React.FC = () => {
         setSyncStatus({ type: 'idle' });
       }, 5000);
       
-    } catch (e: any) {
-      setSyncStatus({ type: 'error', msg: `Deduplication failed: ${e.message}` });
+    } catch (e) {
+      setSyncStatus({ type: 'error', msg: `Deduplication failed: ${e instanceof Error ? e.message : String(e)}` });
     }
   };
 

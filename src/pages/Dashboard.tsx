@@ -53,7 +53,7 @@ const Dashboard: React.FC = () => {
           }, 2000);
           return;
         }
-      } catch (e) {
+      } catch {
         setScanStatus('Invalid Share Code');
       }
     } else if (code.includes('LOC-')) {

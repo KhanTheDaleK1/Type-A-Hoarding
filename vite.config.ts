@@ -1,11 +1,8 @@
-/// <reference types="vitest" />
-import { defineConfig } from 'vite'
-import type { UserConfig } from 'vite'
+import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import tailwindcss from '@tailwindcss/vite'
 
-// https://vite.dev/config/
 export default defineConfig({
   base: './',
   plugins: [
@@ -29,9 +26,35 @@ export default defineConfig({
             purpose: 'any maskable'
           }
         ]
-      }
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
+        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
+      },
     })
   ],
+  build: {
+    target: 'es2022',
+    sourcemap: false,
+    chunkSizeWarningLimit: 600,
+    rollupOptions: {
+      output: {
+        manualChunks(id: string) {
+          if (id.includes('node_modules')) {
+            if (id.includes('html5-qrcode') || id.includes('@zxing')) return 'scanner-vendor'
+            if (id.includes('react-router')) return 'router-vendor'
+            if (id.includes('lucide-react')) return 'icons-vendor'
+            if (id.includes('dexie')) return 'db-vendor'
+            if (id.includes('papaparse')) return 'csv-vendor'
+            if (id.includes('qrcode.react')) return 'qr-vendor'
+            if (id.includes('/react/') || id.includes('/react-dom/') || id.includes('scheduler')) return 'react-vendor'
+            return 'vendor'
+          }
+          return undefined
+        },
+      },
+    },
+  },
   server: {
     proxy: {
       '/api': {
@@ -45,4 +68,4 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
   }
-} as UserConfig & { test?: any })
+})

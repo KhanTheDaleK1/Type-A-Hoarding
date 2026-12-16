@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from 'html5-qrcode';
 import { X, CameraOff, RefreshCw, Camera, Zap } from 'lucide-react';
 
@@ -11,7 +11,7 @@ interface ScannerProps {
 const Scanner: React.FC<ScannerProps> = ({ onScan, onClose, status }) => {
   const [error, setError] = useState<string | null>(null);
   const [isInitializing, setIsInitializing] = useState(true);
-  const [cameras, setCameras] = useState<any[]>([]);
+  const [cameras, setCameras] = useState<{ id: string; label: string }[]>([]);
   const [activeCameraId, setActiveCameraId] = useState<string | null>(null);
   const [batchMode, setBatchMode] = useState<boolean>(() => {
     return localStorage.getItem('hoarding_batch_mode') === 'true';
@@ -21,7 +21,8 @@ const Scanner: React.FC<ScannerProps> = ({ onScan, onClose, status }) => {
 
   const playBeep = () => {
     try {
-      const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+      const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = new Ctx();
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
@@ -37,7 +38,7 @@ const Scanner: React.FC<ScannerProps> = ({ onScan, onClose, status }) => {
     }
   };
 
-  const stopScanner = async () => {
+  const stopScanner = useCallback(async () => {
     if (html5QrCodeScanner.current && html5QrCodeScanner.current.isScanning) {
       try {
         await html5QrCodeScanner.current.stop();
@@ -45,9 +46,9 @@ const Scanner: React.FC<ScannerProps> = ({ onScan, onClose, status }) => {
         console.error("Stop failed", e);
       }
     }
-  };
+  }, []);
 
-  const startScanner = async (cameraId?: string) => {
+  const startScanner = useCallback(async (cameraId?: string) => {
     try {
       setIsInitializing(true);
       setError(null);
@@ -73,7 +74,7 @@ const Scanner: React.FC<ScannerProps> = ({ onScan, onClose, status }) => {
           height: { ideal: 1080 },
           focusMode: "continuous",
           whiteBalanceMode: "continuous"
-        } as any,
+        } as MediaTrackConstraints & { focusMode?: string; whiteBalanceMode?: string },
         formatsToSupport: [ 
           Html5QrcodeSupportedFormats.EAN_13, 
           Html5QrcodeSupportedFormats.UPC_A, 
@@ -105,12 +106,12 @@ const Scanner: React.FC<ScannerProps> = ({ onScan, onClose, status }) => {
       );
       
       setIsInitializing(false);
-    } catch (err: any) {
+    } catch (err) {
       console.error("Scanner startup failed:", err);
       setIsInitializing(false);
-      setError(err.message || "Could not access camera.");
+      setError(err instanceof Error ? err.message : "Could not access camera.");
     }
-  };
+  }, [stopScanner, onScan, batchMode]);
 
   useEffect(() => {
     const init = async () => {
@@ -118,7 +119,7 @@ const Scanner: React.FC<ScannerProps> = ({ onScan, onClose, status }) => {
         const devices = await Html5Qrcode.getCameras();
         setCameras(devices);
         await startScanner();
-      } catch (e) {
+      } catch {
         setError("No cameras found.");
         setIsInitializing(false);
       }
@@ -128,7 +129,7 @@ const Scanner: React.FC<ScannerProps> = ({ onScan, onClose, status }) => {
     return () => {
       stopScanner().catch(console.error);
     };
-  }, []);
+  }, [startScanner, stopScanner]);
 
   const switchCamera = () => {
     if (cameras.length < 2) return;

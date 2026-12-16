@@ -39,7 +39,7 @@ export const filterItems = (items: Item[], filters: FilterOptions): Item[] => {
       return matchesSearch && matchesRating && matchesMediaType && matchesReadStatus;
     })
     .sort((a, b) => {
-      let comparison = 0;
+      let comparison: number;
       switch (filters.sortBy) {
         case 'title':
           comparison = a.sortTitle.localeCompare(b.sortTitle, undefined, { numeric: true, sensitivity: 'base' });
