@@ -19,6 +19,40 @@
 - **Scanning**: html5-qrcode, qrcode.react
 - **Build Tool**: Vite & TypeScript compiler
 
+## Loading States
+
+Views render accessible skeleton placeholders while Dexie `useLiveQuery` is
+in its initial (undefined) state, then swap to content — no more blank
+flashes or bare "Loading..." text:
+
+- `DashboardSkeleton`, `CollectionSkeleton`, `ItemDetailSkeleton`,
+  `LocationsSkeleton` (in `src/components/Skeleton.tsx`), built on a
+  reusable `Skeleton` / `SkeletonText` / `SkeletonCard` / `SkeletonItemRow`
+  primitive set with a CSS shimmer (`prefers-reduced-motion` respected) and
+  `role="status"` / `aria-busy` semantics.
+
+## Sync Module Architecture
+
+GitHub sync is split so the heavy sync engine never blocks the initial bundle:
+
+- `src/db/syncConfig.ts` — lightweight, dependency-free config helpers
+  (`getGitHubSyncConfig`, `saveGitHubSyncConfig`, `clearGitHubSyncConfig`,
+  `isGitHubSyncConfigured`). Safe to import statically anywhere.
+- `src/db/sync.ts` — the sync engine (`syncService.push/pull`). Imports
+  Dexie, so it must only be reached dynamically.
+- `src/db/syncLazy.ts` — `loadSyncService()`, a thin `await import('./sync')`
+  wrapper. Call sites statically import the *loader* and await it, which lets
+  Vite emit `sync.ts` as its own lazy chunk (no
+  `[INEFFECTIVE_DYNAMIC_IMPORT]` warning).
+
+## Testing
+
+```bash
+npm test        # Vitest + Testing Library (jsdom), 23 tests
+npm run lint    # ESLint
+npm run build   # tsc + vite build
+```
+
 ## Getting Started
 
 1. **Clone the repository**:

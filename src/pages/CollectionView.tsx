@@ -16,6 +16,7 @@ import BatchScanModal from '../components/BatchScanModal';
 import { fetchMetadataInBackground } from '../db/import';
 import { DEFAULT_API_URL } from '../utils/api';
 import { useSeriesDetector } from '../hooks/useSeriesDetector';
+import { CollectionSkeleton } from '../components/Skeleton';
 
 type ViewMode = 'compact' | 'grid' | 'detailed';
 
@@ -162,7 +163,7 @@ const CollectionView: React.FC = () => {
     }
   };
 
-  if (!collection) return <div className="p-8 text-center">Loading...</div>;
+  if (collection === undefined) return <CollectionSkeleton />;
 
   return (
     <div className="collection-view pb-20">

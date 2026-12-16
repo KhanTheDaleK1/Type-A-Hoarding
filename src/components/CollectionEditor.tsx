@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import type { Collection, CollectionType, FieldDefinition } from '../types';
 import { db } from '../db/db';
+import { loadSyncService } from '../db/syncLazy';
 import { X, Plus, Trash2, Save, Package } from 'lucide-react';
 
 interface CollectionEditorProps {
@@ -50,7 +51,7 @@ const handleDelete = async () => {
       
       // Force sync immediately
       try {
-        const { syncService } = await import('../db/sync');
+        const syncService = await loadSyncService();
         await syncService.push();
       } catch (e) {
         console.error('Failed to sync deletion:', e);

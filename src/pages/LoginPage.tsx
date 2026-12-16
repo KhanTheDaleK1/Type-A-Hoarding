@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/auth-context';
 import { Box, LogIn, UserPlus, GitBranch, Globe, Apple, Settings } from 'lucide-react';
-import { syncService } from '../db/sync';
+import { getGitHubSyncConfig, saveGitHubSyncConfig } from '../db/syncConfig';
 
 import { DEFAULT_API_URL } from '../utils/api';
 
@@ -81,8 +81,8 @@ const LoginPage: React.FC = () => {
       login(email, token);
 
       // Save GitHub Sync Config
-      const existingConfig = syncService.getConfig();
-      syncService.saveConfig({
+      const existingConfig = getGitHubSyncConfig();
+      saveGitHubSyncConfig({
         token,
         owner,
         repo: existingConfig?.repo || 'hoard-data',

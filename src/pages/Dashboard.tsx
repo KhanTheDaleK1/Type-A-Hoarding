@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
-import { syncService } from '../db/sync';
+import { loadSyncService } from '../db/syncLazy';
+import { DashboardSkeleton } from '../components/Skeleton';
 import { Plus, Settings as SettingsIcon, Package, Edit2, Search, Camera, RefreshCw, Pin, Star, MapPin } from 'lucide-react';
 import CollectionEditor from '../components/CollectionEditor';
 import Scanner from '../components/Scanner';
@@ -22,6 +23,7 @@ const Dashboard: React.FC = () => {
   const handleManualSync = async () => {
     setIsSyncing(true);
     try {
+      const syncService = await loadSyncService();
       await syncService.pull();
     } catch (e) {
       console.error("Manual sync failed", e);
@@ -97,6 +99,10 @@ const Dashboard: React.FC = () => {
   });
 
   const totalValue = items?.reduce((sum, item) => sum + (item.estimatedValue || 0), 0) || 0;
+
+  if (collections === undefined || items === undefined) {
+    return <DashboardSkeleton />;
+  }
 
   return (
     <div className="dashboard pb-20">

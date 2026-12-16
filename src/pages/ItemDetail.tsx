@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import { ArrowLeft, Edit2, Trash2, Calendar, Tag, ShieldCheck, PlayCircle, Star } from 'lucide-react';
 import ItemEditor from '../components/ItemEditor';
+import { ItemDetailSkeleton } from '../components/Skeleton';
 
 const ItemDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -29,7 +30,7 @@ const ItemDetail: React.FC = () => {
   }, []);
 
   if (!item) {
-    if (!isLoaded) return <div className="p-8 text-center animate-pulse mt-20">Loading item...</div>;
+    if (!isLoaded) return <ItemDetailSkeleton />;
     return (
       <div className="p-8 text-center mt-20">
         <h2 className="text-2xl font-black mb-4">Item Not Found</h2>

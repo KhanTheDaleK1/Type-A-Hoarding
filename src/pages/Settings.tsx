@@ -7,7 +7,8 @@ import {
 } from 'lucide-react';
 import { db } from '../db/db';
 import { useAuth } from '../contexts/auth-context';
-import { syncService, type GitHubSyncConfig } from '../db/sync';
+import { getGitHubSyncConfig, saveGitHubSyncConfig, type GitHubSyncConfig } from '../db/syncConfig';
+import { loadSyncService } from '../db/syncLazy';
 import { importGoodreadsCSV } from '../db/import';
 import { DEFAULT_API_URL } from '../utils/api';
 
@@ -17,8 +18,8 @@ const Settings: React.FC = () => {
   const [accent, setAccent] = useState(() => localStorage.getItem('hoarding_accent') || 'purple');
   
   // GitHub Sync State
-  const [ghConfig, setGhConfig] = useState<GitHubSyncConfig>(() => 
-    syncService.getConfig() || { token: '', owner: '', repo: '', path: 'hoard_backup.json' }
+  const [ghConfig, setGhConfig] = useState<GitHubSyncConfig>(() =>
+    getGitHubSyncConfig() || { token: '', owner: '', repo: '', path: 'hoard_backup.json' }
   );
   const [syncStatus, setSyncStatus] = useState<{ type: 'idle' | 'loading' | 'success' | 'error', msg?: string }>({ type: 'idle' });
   const [apiUrl, setApiUrl] = useState(() => localStorage.getItem('hoarding_api_url') || DEFAULT_API_URL);
@@ -57,7 +58,7 @@ const Settings: React.FC = () => {
   }, [excludeImages]);
 
   const handleSaveConfig = () => {
-    syncService.saveConfig(ghConfig);
+    saveGitHubSyncConfig(ghConfig);
     setSyncStatus({ type: 'success', msg: 'GitHub configuration saved locally.' });
     setTimeout(() => setSyncStatus({ type: 'idle' }), 3000);
   };
@@ -65,6 +66,7 @@ const Settings: React.FC = () => {
   const handlePush = async () => {
     setSyncStatus({ type: 'loading', msg: 'Pushing to GitHub...' });
     try {
+      const syncService = await loadSyncService();
       await syncService.push();
       setSyncStatus({ type: 'success', msg: 'Successfully backed up to GitHub!' });
     } catch (e) {
@@ -76,6 +78,7 @@ const Settings: React.FC = () => {
     if (!confirm('This will overwrite your local data with the GitHub backup. Continue?')) return;
     setSyncStatus({ type: 'loading', msg: 'Pulling from GitHub...' });
     try {
+      const syncService = await loadSyncService();
       await syncService.pull();
       setSyncStatus({ type: 'success', msg: 'Successfully restored from GitHub!' });
     } catch (e) {
@@ -230,11 +233,12 @@ const Settings: React.FC = () => {
       }
 
       // If GitHub sync is configured, push the cleaned database immediately
-      const config = syncService.getConfig();
+      const config = getGitHubSyncConfig();
       let syncMsg = '';
       if (config && config.token && config.owner && config.repo) {
         setSyncStatus({ type: 'loading', msg: 'Deduplication complete! Syncing cleaned data to GitHub...' });
         try {
+          const syncService = await loadSyncService();
           await syncService.push();
           syncMsg = ' and synced to GitHub';
         } catch (pushErr) {

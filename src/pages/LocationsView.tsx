@@ -4,12 +4,17 @@ import { db } from '../db/db';
 import { ArrowLeft, Printer, Plus, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Link } from 'react-router-dom';
+import { LocationsSkeleton } from '../components/Skeleton';
 
 const LocationsView: React.FC = () => {
   const locations = useLiveQuery(() => db.locations.toArray());
   const [showPrintModal, setShowPrintModal] = useState<string | null>(null);
 
   const printLocation = locations?.find(l => l.id === showPrintModal);
+
+  if (locations === undefined) {
+    return <LocationsSkeleton />;
+  }
 
   const handlePrint = () => {
     window.print();

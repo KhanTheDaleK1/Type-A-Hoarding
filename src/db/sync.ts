@@ -1,11 +1,11 @@
-import { db } from '../db/db';
+import { db } from './db';
+import {
+  getGitHubSyncConfig,
+  saveGitHubSyncConfig,
+  type GitHubSyncConfig,
+} from './syncConfig';
 
-export interface GitHubSyncConfig {
-  token: string;
-  owner: string;
-  repo: string;
-  path: string;
-}
+export type { GitHubSyncConfig };
 
 // Robust Base64 encoding for Unicode strings
 function toBase64(str: string) {
@@ -18,14 +18,19 @@ function toBase64(str: string) {
   return btoa(binary);
 }
 
+/**
+ * Heavy GitHub sync engine. This module imports Dexie (`db`), so it must
+ * only be reached via the dynamic `loadSyncService()` helper in
+ * `syncConfig.ts` — never statically imported from hot paths.
+ * Config helpers live in `syncConfig.ts` (static, dependency-free).
+ */
 export const syncService = {
   getConfig(): GitHubSyncConfig | null {
-    const config = localStorage.getItem('hoarding_github_config');
-    return config ? JSON.parse(config) : null;
+    return getGitHubSyncConfig();
   },
 
   saveConfig(config: GitHubSyncConfig) {
-    localStorage.setItem('hoarding_github_config', JSON.stringify(config));
+    saveGitHubSyncConfig(config);
   },
 
   async push() {
@@ -35,20 +40,17 @@ export const syncService = {
     const collections = await db.collections.toArray();
     let items = await db.items.toArray();
 
-    // Check if user wants to exclude images from backup to save space/bandwidth
     const excludeImages = localStorage.getItem('hoarding_exclude_images_backup') === 'true';
     if (excludeImages) {
       items = items.map(item => ({ ...item, images: [] }));
     }
 
     const content = JSON.stringify({ collections, items }, null, 2);
-    
-    // GitHub Contents API has a 25MB limit
+
     if (content.length > 25 * 1024 * 1024) {
       throw new Error('Backup size too large (exceeds 25MB). Try removing some high-res images.');
     }
 
-    // 1. Get current file SHA (if it exists) to update it
     let sha: string | undefined;
     try {
       const getRes = await fetch(`https://api.github.com/repos/${config.owner}/${config.repo}/contents/${config.path}?t=${Date.now()}`, {
@@ -65,7 +67,6 @@ export const syncService = {
       console.log('File does not exist yet, creating new one.');
     }
 
-    // 2. Push to GitHub
     const res = await fetch(`https://api.github.com/repos/${config.owner}/${config.repo}/contents/${config.path}`, {
       method: 'PUT',
       headers: {
@@ -117,7 +118,6 @@ export const syncService = {
 
     if (parsed.collections && parsed.items) {
       if (merge) {
-        // Merge collections
         for (const col of parsed.collections) {
           const localCol = await db.collections.get(col.id);
           if (!localCol) {
@@ -127,13 +127,11 @@ export const syncService = {
           }
         }
 
-        // Merge items
         for (const item of parsed.items) {
           const localItem = await db.items.get(item.id);
           if (!localItem) {
             await db.items.add(item);
           } else {
-            // Keep local images if remote is empty and local has images
             const mergedImages = (localItem.images && localItem.images.length > 0 && (!item.images || item.images.length === 0))
               ? localItem.images
               : item.images;

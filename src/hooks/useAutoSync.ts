@@ -1,41 +1,43 @@
 import { useEffect, useRef } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
-import { syncService } from '../db/sync';
+import { getGitHubSyncConfig, isGitHubSyncConfigured } from '../db/syncConfig';
+import { loadSyncService } from '../db/syncLazy';
 
 export const useAutoSync = () => {
   const collections = useLiveQuery(() => db.collections.toArray());
   const items = useLiveQuery(() => db.items.toArray());
   const firstLoad = useRef(true);
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    // Check if sync is configured
-    const config = syncService.getConfig();
-    if (!config || !config.token) {
+    // Check if sync is configured (lightweight static config — no db/sync engine load)
+    const config = getGitHubSyncConfig();
+    if (!isGitHubSyncConfigured(config)) {
       firstLoad.current = false;
       return;
     }
 
     if (firstLoad.current) {
       firstLoad.current = false;
-      // Do an initial pull on app load to grab changes from other devices
       console.log('App loaded, checking for remote updates...');
-      syncService.pull(true).catch(e => console.error('Initial pull failed:', e));
-      return; // Don't push immediately after pulling
+      loadSyncService()
+        .then((syncService) => syncService.pull(true))
+        .catch(e => console.error('Initial pull failed:', e));
+      return;
     }
 
-    // Debounce the sync to avoid hitting GitHub API limits
     if (timerRef.current) clearTimeout(timerRef.current);
 
     timerRef.current = setTimeout(async () => {
       try {
         console.log('Auto-syncing to GitHub...');
+        const syncService = await loadSyncService();
         await syncService.push();
       } catch (e) {
         console.error('Auto-sync failed:', e);
       }
-    }, 5000); // 5 second debounce
+    }, 5000);
 
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
