@@ -5,6 +5,7 @@ import { X, Camera, Save, Plus, Sparkles } from 'lucide-react';
 import Scanner from './Scanner';
 import CameraCapture from './CameraCapture';
 import { fetchMetadataByBarcode, fetchMetadataByTitle } from '../db/metadata';
+import { DEFAULT_API_URL } from '../utils/api';
 
 interface ItemEditorProps {
   collection: Collection;
@@ -104,7 +105,7 @@ const ItemEditor: React.FC<ItemEditorProps> = ({ collection, item, onClose }) =>
         console.warn('Failed to dynamically fetch Gemini models, using default:', err);
       }
 
-      const apiUrl = localStorage.getItem('hoarding_api_url') || 'https://hoardbackend.beechem.dev';
+      const apiUrl = localStorage.getItem('hoarding_api_url') || DEFAULT_API_URL;
 
       // 4. Send to backend
       const response = await fetch(`${apiUrl}/api/identify`, {

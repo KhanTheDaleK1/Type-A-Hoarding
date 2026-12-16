@@ -187,13 +187,21 @@ async function resolveTitleFromSearchEngine(barcode) {
 }
 
 // Enable CORS for cross-origin frontends (beechem.dev, GitHub Pages, local dev)
+const ALLOWED_ORIGINS = [
+  'https://beechem.dev',
+  'https://www.beechem.dev',
+  'https://khanthedalek1.github.io',
+  'http://localhost:5173',
+  'http://localhost:3000',
+];
 app.use((req, res, next) => {
   const origin = req.headers.origin;
-  if (origin) {
+  if (origin && ALLOWED_ORIGINS.includes(origin)) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
     res.setHeader('Access-Control-Allow-Credentials', 'true');
-  } else {
+  } else if (!origin) {
+    // Non-browser requests (curl, health checks) have no Origin
     res.setHeader('Access-Control-Allow-Origin', '*');
   }
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS, PUT, PATCH, DELETE');

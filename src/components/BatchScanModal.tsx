@@ -4,6 +4,7 @@ import { db } from '../db/db';
 import { X, Camera, Plus, Sparkles, Loader2 } from 'lucide-react';
 import CameraCapture from './CameraCapture';
 import { fetchMetadataByTitle } from '../db/metadata';
+import { DEFAULT_API_URL } from '../utils/api';
 
 interface BatchScanModalProps {
   collection: Collection;
@@ -77,7 +78,7 @@ const BatchScanModal: React.FC<BatchScanModalProps> = ({ collection, onClose }) 
 
       let resolvedModel = 'gemini-1.5-flash';
 
-      const apiUrl = localStorage.getItem('hoarding_api_url') || 'https://hoardbackend.beechem.dev';
+      const apiUrl = localStorage.getItem('hoarding_api_url') || DEFAULT_API_URL;
 
       setStatusText('Identifying Multiple Items...');
       const response = await fetch(`${apiUrl}/api/identify-batch`, {

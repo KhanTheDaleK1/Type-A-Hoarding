@@ -14,6 +14,7 @@ import MovieWheel from '../components/MovieWheel';
 import ShareModal from '../components/ShareModal';
 import BatchScanModal from '../components/BatchScanModal';
 import { fetchMetadataInBackground } from '../db/import';
+import { DEFAULT_API_URL } from '../utils/api';
 import { useSeriesDetector } from '../hooks/useSeriesDetector';
 
 type ViewMode = 'compact' | 'grid' | 'detailed';
@@ -65,7 +66,7 @@ const CollectionView: React.FC = () => {
     setIsRepairing(true);
     try {
       // Test if backend is reachable
-      const base = localStorage.getItem('hoarding_api_url') || 'https://hoardbackend.beechem.dev';
+      const base = localStorage.getItem('hoarding_api_url') || DEFAULT_API_URL;
       const testRes = await fetch(`${base}/api/github/config`).catch(() => null);
       if (!testRes || !testRes.ok) {
         alert('Cannot connect to the backend server. Please verify your "Backend API URL" in Settings and ensure the server is running!');

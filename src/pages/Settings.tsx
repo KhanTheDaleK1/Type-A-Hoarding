@@ -9,6 +9,7 @@ import { db } from '../db/db';
 import { useAuth } from '../contexts/AuthContext';
 import { syncService, type GitHubSyncConfig } from '../db/sync';
 import { importGoodreadsCSV } from '../db/import';
+import { DEFAULT_API_URL } from '../utils/api';
 
 const Settings: React.FC = () => {
   const { logout } = useAuth();
@@ -20,7 +21,7 @@ const Settings: React.FC = () => {
     syncService.getConfig() || { token: '', owner: '', repo: '', path: 'hoard_backup.json' }
   );
   const [syncStatus, setSyncStatus] = useState<{ type: 'idle' | 'loading' | 'success' | 'error', msg?: string }>({ type: 'idle' });
-  const [apiUrl, setApiUrl] = useState(() => localStorage.getItem('hoarding_api_url') || 'https://hoardbackend.beechem.dev');
+  const [apiUrl, setApiUrl] = useState(() => localStorage.getItem('hoarding_api_url') || DEFAULT_API_URL);
 
   const handleSaveApiUrl = () => {
     const cleanUrl = apiUrl.trim().replace(/\/$/, '');

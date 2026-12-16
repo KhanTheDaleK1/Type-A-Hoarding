@@ -1,3 +1,5 @@
+import { DEFAULT_API_URL } from '../utils/api';
+
 export interface BarcodeResult {
   title: string;
   author?: string;
@@ -12,7 +14,7 @@ export interface BarcodeResult {
 }
 
 const getApiUrl = (path: string) => {
-  const base = localStorage.getItem('hoarding_api_url') || 'https://hoardbackend.beechem.dev';
+  const base = localStorage.getItem('hoarding_api_url') || DEFAULT_API_URL;
   return `${base}${path}`;
 };
 
