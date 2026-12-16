@@ -11,6 +11,7 @@ import { useAuth } from './contexts/auth-context'
 import { seedDatabase } from './db/db'
 import { useAutoSync } from './hooks/useAutoSync'
 import { DEFAULT_API_URL } from './utils/api'
+import { SyncStatusBanner } from './components/SyncStatusBanner'
 import './index.css'
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -61,7 +62,8 @@ function App() {
   return (
     <AuthProvider>
       <Router>
-        <div className="min-h-screen">
+        <div className="min-h-screen pt-8">
+          <SyncStatusBanner />
           <main className="container mx-auto px-4 py-8">
             <AppContent />
           </main>
