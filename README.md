@@ -31,24 +31,21 @@ flashes or bare "Loading..." text:
   primitive set with a CSS shimmer (`prefers-reduced-motion` respected) and
   `role="status"` / `aria-busy` semantics.
 
-## Sync Module Architecture
+## Sync Module Architecture & Real-Time Connectivity
 
-GitHub sync is split so the heavy sync engine never blocks the initial bundle:
+GitHub sync is split so the heavy sync engine never blocks the initial bundle, alongside real-time connectivity monitoring:
 
 - `src/db/syncConfig.ts` — lightweight, dependency-free config helpers
   (`getGitHubSyncConfig`, `saveGitHubSyncConfig`, `clearGitHubSyncConfig`,
   `isGitHubSyncConfigured`). Safe to import statically anywhere.
 - `src/db/sync.ts` — the sync engine (`syncService.push/pull`). Imports
-  Dexie, so it must only be reached dynamically.
-- `src/db/syncLazy.ts` — `loadSyncService()`, a thin `await import('./sync')`
-  wrapper. Call sites statically import the *loader* and await it, which lets
-  Vite emit `sync.ts` as its own lazy chunk (no
-  `[INEFFECTIVE_DYNAMIC_IMPORT]` warning).
+  Dexie, so it must only be reached dynamically via lazy loader `loadSyncService()`.
+- `src/components/SyncStatusBanner.tsx` — a real-time connectivity and sync status banner (`role="status"` fixed header) that listens to `online`/`offline` events and custom `sync-start`/`sync-end` window events to provide instant feedback when working offline or pushing/pulling changes.
 
 ## Testing
 
 ```bash
-npm test        # Vitest + Testing Library (jsdom), 23 tests
+npm test        # Vitest + Testing Library (jsdom), 26 tests (including SyncStatusBanner & sync modules)
 npm run lint    # ESLint
 npm run build   # tsc + vite build
 ```
