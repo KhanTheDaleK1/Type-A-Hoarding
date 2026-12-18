@@ -10,7 +10,6 @@ import { AuthProvider } from './contexts/AuthContext'
 import { useAuth } from './contexts/auth-context'
 import { seedDatabase } from './db/db'
 import { useAutoSync } from './hooks/useAutoSync'
-import { DEFAULT_API_URL } from './utils/api'
 import { SyncStatusBanner } from './components/SyncStatusBanner'
 import './index.css'
 
@@ -24,16 +23,6 @@ function AppContent() {
   useAutoSync();
 
   useEffect(() => {
-    // Auto-migrate legacy local IP or old domain URLs to the current Cloudflare public URL
-    const oldApiUrl = localStorage.getItem('hoarding_api_url');
-    if (
-      oldApiUrl &&
-      (oldApiUrl.includes('localhost') ||
-        oldApiUrl.includes('10.1.24.146') ||
-        oldApiUrl.includes('beechem.site'))
-    ) {
-      localStorage.setItem('hoarding_api_url', DEFAULT_API_URL);
-    }
 
     // Apply persisted theme and accent
     const theme = localStorage.getItem('hoarding_theme') || 'light';
